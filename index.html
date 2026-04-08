@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mujhehirekaro.ai — AI-Powered Job Search Assistant</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="header-inner">
+      <div class="logo">mujhehirekaro<span>.ai</span></div>
+      <span id="offline-badge" class="offline-badge">Offline</span>
+    </div>
+  </header>
+
+  <!-- ── Navigation ── -->
+  <nav aria-label="Main navigation">
+    <div class="nav-inner">
+      <button class="tab-btn active" data-tab="profile" aria-label="Profile tab">Profile</button>
+      <button class="tab-btn" data-tab="analyze" aria-label="Analyze tab">Analyze</button>
+      <button class="tab-btn" data-tab="tracker" aria-label="Tracker tab">Tracker</button>
+      <button class="tab-btn" data-tab="settings" aria-label="Settings tab">Settings</button>
+    </div>
+  </nav>
+
+  <!-- ── Main ── -->
+  <main>
+
+    <!-- ══════════════════════════════════
+         PROFILE TAB
+    ══════════════════════════════════ -->
+    <section id="tab-profile" class="tab-panel active" aria-labelledby="profile-heading">
+
+      <!-- Resume Input -->
+      <div class="card">
+        <div class="card-title">
+          📄 Resume
+          <span id="autosave-status" class="autosave-status">Autosaved</span>
+        </div>
+
+        <!-- Upload mode (default) -->
+        <div id="resume-upload-mode">
+          <div id="resume-dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload resume file">
+            <div class="dropzone-icon">📄</div>
+            <div class="dropzone-text">
+              <strong>Drop your resume here</strong> or <span class="dropzone-link">browse files</span>
+            </div>
+            <div class="dropzone-hint">Supports PDF and DOCX files</div>
+            <input type="file" id="resume-file-input" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none" />
+          </div>
+          <div id="resume-file-status" class="file-status" style="display:none">
+            <span id="resume-file-name" class="file-name"></span>
+            <button id="resume-file-remove" class="btn btn-ghost btn-sm" style="color:var(--danger)" aria-label="Remove file">✕ Remove</button>
+          </div>
+          <div id="resume-parse-error" class="banner banner-danger" style="display:none;margin-top:10px"></div>
+          <button id="toggle-paste-mode" class="btn btn-ghost btn-sm" style="margin-top:10px">📝 Paste resume text instead</button>
+        </div>
+
+        <!-- Paste mode (toggle) -->
+        <div id="resume-paste-mode" style="display:none">
+          <button id="toggle-upload-mode" class="btn btn-ghost btn-sm" style="margin-bottom:10px">📄 Upload a file instead</button>
+          <div class="form-group">
+            <label for="resume-input">Paste your resume here</label>
+            <textarea id="resume-input" placeholder="Paste your full resume text here…" aria-label="Resume text" style="min-height:220px"></textarea>
+            <div id="resume-char-count" class="char-count">0 / 12,000 characters</div>
+          </div>
+          <div class="tip-box" id="pdf-tip">
+            💡 If copying from a PDF, check for garbled characters (broken ligatures, missing hyphens) before saving.
+          </div>
+        </div>
+
+        <p class="field-hint">Minimum 200 characters. Maximum 12,000 characters (~4 pages). Autosaved after changes.</p>
+      </div>
+
+      <!-- Personal Details -->
+      <div class="card">
+        <div class="card-title">👤 Personal Details</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="profile-name">Full Name <span style="color:var(--danger)">*</span></label>
+            <input type="text" id="profile-name" placeholder="Jane Smith" />
+          </div>
+          <div class="form-group">
+            <label for="profile-email">Email Address</label>
+            <input type="email" id="profile-email" placeholder="jane@example.com" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="profile-phone">Phone / LinkedIn URL</label>
+            <input type="text" id="profile-phone" placeholder="+1 555-000-0000 or linkedin.com/in/jane" />
+          </div>
+          <div class="form-group">
+            <label for="profile-currentRole">Current / Last Title</label>
+            <input type="text" id="profile-currentRole" placeholder="Senior Product Manager" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="profile-yearsExp">Years of Experience</label>
+            <input type="number" id="profile-yearsExp" placeholder="5" min="0" max="40" />
+          </div>
+          <div class="form-group">
+            <label for="profile-preferredLocation">Preferred Location / Remote</label>
+            <input type="text" id="profile-preferredLocation" placeholder="Remote, NYC, Open to relocation" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="profile-targetRoles">Target Roles</label>
+          <input type="text" id="profile-targetRoles" placeholder="Senior PM, Group PM, Director of Product" />
+          <p class="field-hint">Comma-separated list of roles you're targeting.</p>
+        </div>
+        <div class="form-group">
+          <label for="profile-additionalContext">Additional Context</label>
+          <textarea id="profile-additionalContext" placeholder="Career gaps, special circumstances, target company types, anything else the AI should know…" style="min-height:80px" maxlength="800"></textarea>
+          <div id="context-char-count" class="char-count">0 / 800</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button id="save-profile-btn" class="btn btn-primary" aria-label="Save profile">Save Profile</button>
+        <button id="clear-profile-btn" class="btn btn-ghost" style="color:var(--danger)" aria-label="Clear profile">Clear Profile</button>
+      </div>
+
+    </section>
+
+    <!-- ══════════════════════════════════
+         ANALYZE TAB
+    ══════════════════════════════════ -->
+    <section id="tab-analyze" class="tab-panel" aria-labelledby="analyze-heading">
+
+      <!-- Banners -->
+      <div id="unsaved-banner" class="banner banner-warning" role="alert">
+        ⚠ You have unsaved profile changes.
+        <a href="#" onclick="event.preventDefault();document.querySelector('[data-tab=profile]').click()">Go to Profile →</a>
+      </div>
+
+      <div id="duplicate-banner" class="banner banner-info" role="status">
+        ℹ You've analyzed this job before.
+        <a id="duplicate-link" href="#">View in Tracker →</a>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔍 Analyze a Job Posting</div>
+
+        <div class="form-group">
+          <label for="job-url-input">Job Posting URL</label>
+          <div class="url-row">
+            <div class="url-history-wrap" id="url-history-wrap" style="flex:1;position:relative">
+              <input type="url" id="job-url-input" placeholder="https://company.com/jobs/role" autocomplete="off" aria-label="Job posting URL" />
+              <div id="history-dropdown" class="history-dropdown" role="listbox" aria-label="Recent URLs"></div>
+            </div>
+            <button id="analyze-btn" class="btn btn-primary btn-lg" aria-label="Analyze job">Analyze</button>
+          </div>
+          <p class="field-hint">Supports LinkedIn, Greenhouse, Lever, Workday, Indeed, Naukri, and direct company sites.</p>
+        </div>
+
+        <button id="manual-toggle-btn" class="btn btn-ghost btn-sm" style="margin-top:-4px">
+          📋 Paste job description instead
+        </button>
+
+        <!-- Manual JD Fallback -->
+        <div id="manual-fallback" class="manual-fallback">
+          <div class="banner banner-info" style="margin-bottom:10px">
+            <span id="manual-fallback-msg">Paste the full job description below to proceed.</span>
+          </div>
+          <div class="form-group">
+            <label for="manual-jd-input">Job Description</label>
+            <textarea id="manual-jd-input" placeholder="Paste the full job description here…" style="min-height:160px"></textarea>
+            <div id="manual-jd-count" class="char-count">0 characters</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading Steps -->
+      <div id="loading-steps" class="loading-steps" role="status" aria-live="polite">
+        <div class="loading-title">Analyzing your application…</div>
+        <div class="step-item" id="step-0">
+          <div class="step-icon waiting" id="step-icon-0">○</div>
+          <div style="flex:1">
+            <div class="step-label" id="step-label-0">Fetching job description from URL</div>
+            <div class="step-error" id="step-error-0"></div>
+          </div>
+        </div>
+        <div class="step-item" id="step-1">
+          <div class="step-icon waiting" id="step-icon-1">○</div>
+          <div style="flex:1">
+            <div class="step-label" id="step-label-1">Matching keywords against your resume</div>
+            <div class="step-error" id="step-error-1"></div>
+          </div>
+        </div>
+        <div class="step-item" id="step-2">
+          <div class="step-icon waiting" id="step-icon-2">○</div>
+          <div style="flex:1">
+            <div class="step-label" id="step-label-2">Calculating ATS score and gaps</div>
+            <div class="step-error" id="step-error-2"></div>
+          </div>
+        </div>
+        <div class="step-item" id="step-3">
+          <div class="step-icon waiting" id="step-icon-3">○</div>
+          <div style="flex:1">
+            <div class="step-label" id="step-label-3">Writing your cover letter</div>
+            <div class="step-error" id="step-error-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Panel -->
+      <div id="results-panel" class="results-panel" role="region" aria-label="Analysis results">
+
+        <!-- Red Flags -->
+        <div id="red-flags-box" class="red-flags-box" style="display:none">
+          <div class="red-flags-title">⚠ Hard Requirements Not Met</div>
+          <ul id="red-flags-list" class="red-flags-list"></ul>
+        </div>
+
+        <!-- ATS Score Hero -->
+        <div class="card score-hero">
+          <div class="gauge-wrap" aria-label="ATS Score gauge">
+            <svg class="gauge-svg" width="120" height="120" viewBox="0 0 120 120">
+              <circle class="gauge-bg" cx="60" cy="60" r="48" />
+              <circle id="gauge-fill" class="gauge-fill" cx="60" cy="60" r="48"
+                stroke-dasharray="301.59"
+                stroke-dashoffset="301.59" />
+            </svg>
+            <div class="gauge-text">
+              <span id="gauge-score" class="gauge-score">0</span>
+              <span class="gauge-label">ATS Score</span>
+            </div>
+          </div>
+          <div class="score-meta">
+            <div id="job-title-display" class="job-title-display"></div>
+            <div id="company-display" class="company-display"></div>
+            <div id="verdict-badge" class="verdict-badge verdict-weak">Analyzing…</div>
+            <p id="quick-summary" class="quick-summary"></p>
+            <div class="subscores">
+              <div class="subscore-row">
+                <span class="subscore-label">Technical Skills</span>
+                <div class="subscore-track"><div id="subscore-fill-technical" class="subscore-fill"></div></div>
+                <span id="subscore-val-technical" class="subscore-val">0</span>
+              </div>
+              <div class="subscore-row">
+                <span class="subscore-label">Soft Skills</span>
+                <div class="subscore-track"><div id="subscore-fill-soft" class="subscore-fill"></div></div>
+                <span id="subscore-val-soft" class="subscore-val">0</span>
+              </div>
+              <div class="subscore-row">
+                <span class="subscore-label">Experience Match</span>
+                <div class="subscore-track"><div id="subscore-fill-exp" class="subscore-fill"></div></div>
+                <span id="subscore-val-exp" class="subscore-val">0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Job Metadata -->
+        <div id="job-meta-strip" class="job-meta-strip"></div>
+
+        <!-- Keywords -->
+        <div class="card keywords-section">
+          <div class="card-title">🏷 Keyword Analysis</div>
+          <div class="keyword-group">
+            <div class="keyword-group-label" id="kw-matched-count">Found (0)</div>
+            <div id="chips-matched" class="chips-wrap"></div>
+          </div>
+          <div class="keyword-group" style="margin-top:14px">
+            <div class="keyword-group-label" id="kw-missing-count" style="color:var(--danger)">Missing (0)</div>
+            <div id="chips-missing" class="chips-wrap"></div>
+            <p class="field-hint" style="margin-top:6px">Click a missing keyword to copy it to clipboard.</p>
+          </div>
+          <div class="keyword-group" style="margin-top:14px">
+            <div class="keyword-group-label" id="kw-nice-count">Nice to Have (0)</div>
+            <div id="chips-nice" class="chips-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Suggestions -->
+        <div class="card">
+          <div class="card-title">💡 Resume Suggestions</div>
+          <div id="suggestions-list" class="suggestions-list"></div>
+        </div>
+
+        <!-- Cover Letter -->
+        <div class="card cover-letter-section">
+          <div class="card-title">✉ Cover Letter</div>
+
+          <!-- Tone picker + generate -->
+          <div class="cl-generate-row">
+            <div class="cl-tone-picker">
+              <label for="cl-tone-select">Tone</label>
+              <select id="cl-tone-select">
+                <option value="professional">Professional & Formal</option>
+                <option value="enthusiastic">Enthusiastic & Energetic</option>
+                <option value="concise">Concise & Direct</option>
+                <option value="narrative">Narrative & Storytelling</option>
+              </select>
+            </div>
+            <button id="generate-cl-btn" class="btn btn-primary" aria-label="Generate cover letter">Generate Cover Letter</button>
+          </div>
+
+          <!-- Editable output + actions (hidden until generated) -->
+          <div id="cl-output" style="display:none">
+            <textarea id="cover-letter-textarea" class="cover-letter-textarea" placeholder="Your cover letter will appear here…" aria-label="Edit cover letter"></textarea>
+            <div class="cover-letter-actions" style="margin-top:10px">
+              <button id="download-cl-btn" class="btn btn-primary btn-sm" aria-label="Download cover letter">⬇ Download Cover Letter</button>
+              <button id="copy-cl-btn" class="btn btn-secondary btn-sm" aria-label="Copy cover letter">📋 Copy</button>
+              <button id="regen-btn" class="btn btn-ghost btn-sm" aria-label="Regenerate with different wording">↻ Regenerate</button>
+              <span id="regen-count" class="regen-count"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Save to Tracker -->
+        <div style="margin-top:4px;margin-bottom:32px">
+          <button id="save-tracker-btn" class="btn btn-primary save-tracker-btn" aria-label="Save to job tracker">
+            📌 Save to Tracker
+          </button>
+        </div>
+
+      </div><!-- /results-panel -->
+
+    </section>
+
+    <!-- ══════════════════════════════════
+         TRACKER TAB
+    ══════════════════════════════════ -->
+    <section id="tab-tracker" class="tab-panel" aria-labelledby="tracker-heading">
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+        <h2 class="section-title" style="margin-bottom:0">📋 Job Tracker</h2>
+        <button id="tracker-export-csv" class="btn btn-secondary btn-sm">⬇ Export CSV</button>
+      </div>
+
+      <div class="tracker-controls">
+        <input type="text" id="tracker-search" placeholder="Search company or role…" aria-label="Search tracker" />
+        <select id="tracker-status-filter" aria-label="Filter by status">
+          <option value="">All Statuses</option>
+          <option>Not Applied</option>
+          <option>Applied</option>
+          <option>Phone Screen</option>
+          <option>Interview</option>
+          <option>Offer</option>
+          <option>Rejected</option>
+          <option>Withdrawn</option>
+        </select>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="tracker-table-wrap">
+          <table class="tracker-table" aria-label="Job applications tracker">
+            <thead>
+              <tr>
+                <th data-col="company">Company <span class="sort-arrow">↕</span></th>
+                <th data-col="jobTitle">Role <span class="sort-arrow">↕</span></th>
+                <th data-col="atsScore">ATS <span class="sort-arrow">↕</span></th>
+                <th data-col="applicationStatus">Status <span class="sort-arrow">↕</span></th>
+                <th data-col="dateAnalyzed">Date <span class="sort-arrow">↕</span></th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tracker-tbody">
+              <tr><td colspan="6" class="tracker-empty"><p>No saved jobs yet. Analyze a job and click "Save to Tracker".</p></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ══════════════════════════════════
+         SETTINGS TAB
+    ══════════════════════════════════ -->
+    <section id="tab-settings" class="tab-panel" aria-labelledby="settings-heading">
+
+      <!-- API Key -->
+      <div class="card settings-section">
+        <div class="settings-section-title">🔑 Anthropic API Key</div>
+        <div class="api-key-row">
+          <input type="password" id="api-key-input" placeholder="sk-ant-api03-…" aria-label="Anthropic API key" autocomplete="off" />
+          <button id="save-key-btn" class="btn btn-primary btn-sm">Save</button>
+          <button id="test-key-btn" class="btn btn-secondary btn-sm">Test</button>
+          <button id="clear-key-btn" class="btn btn-ghost btn-sm" style="color:var(--danger)">Clear</button>
+        </div>
+        <div id="key-status" class="key-status"></div>
+        <p class="field-hint" style="margin-top:8px">
+          Your API key is stored in browser localStorage. Never share it. Get a key at
+          <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>.
+        </p>
+        <div class="banner banner-warning" style="margin-top:12px">
+          ⚠ Do not use mujhehirekaro.ai on a shared or public computer. Your API key is stored locally.
+        </div>
+      </div>
+
+      <!-- Cover Letter Tone -->
+      <div class="card settings-section">
+        <div class="settings-section-title">✍ Cover Letter Tone</div>
+        <div class="tone-options">
+          <label class="tone-option">
+            <input type="radio" name="tone" value="professional" checked />
+            <div class="tone-name">Professional & Formal</div>
+            <div class="tone-desc">Polished and business-appropriate</div>
+          </label>
+          <label class="tone-option">
+            <input type="radio" name="tone" value="enthusiastic" />
+            <div class="tone-name">Enthusiastic & Energetic</div>
+            <div class="tone-desc">Genuine excitement about the role</div>
+          </label>
+          <label class="tone-option">
+            <input type="radio" name="tone" value="concise" />
+            <div class="tone-name">Concise & Direct</div>
+            <div class="tone-desc">Brief, impactful, no filler</div>
+          </label>
+          <label class="tone-option">
+            <input type="radio" name="tone" value="narrative" />
+            <div class="tone-name">Narrative & Storytelling</div>
+            <div class="tone-desc">Compelling personal story arc</div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Other Settings -->
+      <div class="card settings-section">
+        <div class="settings-section-title">⚙ Preferences</div>
+        <div class="form-group">
+          <label for="setting-default-tab">Default tab on open</label>
+          <select id="setting-default-tab" style="width:auto">
+            <option value="profile">Profile</option>
+            <option value="analyze">Analyze</option>
+            <option value="tracker">Tracker</option>
+          </select>
+        </div>
+        <div class="form-group" style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" id="setting-show-tips" style="width:auto" />
+          <label for="setting-show-tips" style="text-transform:none;font-size:14px;letter-spacing:0;font-weight:400;margin-bottom:0">Show onboarding tips</label>
+        </div>
+      </div>
+
+      <!-- Data Management -->
+      <div class="card settings-section">
+        <div class="settings-section-title">💾 Data Management</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button id="export-json-btn" class="btn btn-secondary btn-sm">⬇ Export All Data (JSON)</button>
+          <button id="import-json-btn" class="btn btn-secondary btn-sm">⬆ Import Backup</button>
+          <input type="file" id="import-json-file" accept=".json" style="display:none" />
+        </div>
+        <p class="field-hint" style="margin-top:8px">Export your resume, profile, tracker, and settings as a JSON backup file.</p>
+        <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border)">
+          <button id="reset-all-btn" class="btn btn-danger btn-sm" aria-label="Reset all data">🗑 Reset All Data</button>
+          <p class="field-hint" style="margin-top:6px;color:var(--danger)">Permanently deletes all local data. Cannot be undone.</p>
+        </div>
+      </div>
+
+      <div style="text-align:center;color:var(--text-subtle);font-size:12px;margin-top:8px" id="app-version"></div>
+
+    </section>
+
+  </main>
+</div>
+
+<!-- ── Toast Container ── -->
+<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ── Modal ── -->
+<div id="modal-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <h3 id="modal-title" class="modal-title"></h3>
+    <div id="modal-body" class="modal-body"></div>
+    <input type="text" id="modal-confirm-input" class="modal-confirm-input" style="display:none" />
+    <div class="modal-actions">
+      <button id="modal-cancel-btn" class="btn btn-secondary">Cancel</button>
+      <button id="modal-confirm-btn" class="btn btn-primary">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js?v=4"></script>
+</body>
+</html>
